@@ -33,7 +33,6 @@ Pushing to `main` builds the site and publishes it to the live link above, using
 ---
 
 ## License
-MIT License
-https://choosealicense.com/licenses/mit/
+[MIT](LICENSE)
 
 [1]: https://watkinst.github.io/clock-hand-angles/
