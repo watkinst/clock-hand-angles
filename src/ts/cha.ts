@@ -1,4 +1,4 @@
-const clock = (function() {
+(function() {
 
   interface timeToRender {
     hour: number,
@@ -26,11 +26,15 @@ const clock = (function() {
   const minute: HTMLInputElement = <HTMLInputElement>document.querySelector('#minute');
   const second: HTMLInputElement = <HTMLInputElement>document.querySelector('#second');
 
-  // disable typing in the number inputs
+  // disable typing in the number inputs and
+  // redraw the clocks whenever one of them changes
   const numberInputs: NodeListOf<Element> = document.querySelectorAll('[type="number"]');
   for (let i: number = 0; i < numberInputs.length; i++) {
     numberInputs[i].addEventListener("keypress", function(evt) {
       evt.preventDefault();
+    });
+    numberInputs[i].addEventListener("input", function() {
+      draw(ctx);
     });
   }
 
@@ -461,13 +465,6 @@ const clock = (function() {
       c1_negAngle.innerHTML = (innerAngleDegrees.toFixed(4)).toString();
     }
 
-  }
-
-  return {
-    draw: draw,
-    getContext: function() {
-      return ctx;
-    }
   }
 })();
 

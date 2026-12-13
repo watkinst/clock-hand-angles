@@ -3,7 +3,11 @@
   "version": "1.1.3",
   "description": "A visual guide to where every angle between the hour and minute hand occurs on an analog clock.",
   "main": "index.html",
+  "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -19,13 +23,8 @@
     "javascript",
     "es2015",
     "canvas",
-    "gulp",
-    "gulp-sass",
-    "gulp-sourcemaps",
-    "gulp-typescript",
-    "gulp-uglify",
-    "pump",
-    "run-sequence"
+    "sass",
+    "vite"
   ],
   "author": "Trevor Watkinson",
   "license": "MIT",
@@ -34,14 +33,8 @@
   },
   "homepage": "https://github.com/watkinst/clock-hand-angles#readme",
   "devDependencies": {
-    "del": "^2.2.2",
-    "gulp": "^3.9.1",
-    "gulp-sass": "^3.1.0",
-    "gulp-sourcemaps": "^2.4.1",
-    "gulp-typescript": "^3.1.6",
-    "gulp-uglify": "^2.1.2",
-    "pump": "^1.0.2",
-    "run-sequence": "^1.2.2",
-    "typescript": "^2.2.2"
+    "sass": "^1.109.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   }
 }

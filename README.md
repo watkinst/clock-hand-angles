@@ -15,15 +15,13 @@ Inspired by a recruiting question I saw on LinkedIn that asked what the angle be
     * `git clone https://github.com/watkinst/clock-hand-angles.git`
 2. Install dependencies
     * cd into the project folder and run `npm install`
-3. Run `gulp dev`, which:
-    * creates a _**dist**_ folder containing an index.html file
-    * creates _**css**_ and _**js**_ folders inside the _**dist**_ folder that contain minified css and js
-    * triggers a watch on all the files in the _**src**_ folder
-4. Spin up a server:
-    * on Mac or Windows ( using Python 2 ):
-        * cd into the _**dist**_ folder
-        * run `python -m SimpleHTTPServer 8000`
-        *  visit `localhost:8000` in your browser
+3. Run `npm run dev` and visit the URL it prints ( the page updates as you edit the files in the _**src**_ folder )
+
+### Production build
+* `npm run build` type checks the code and creates a _**dist**_ folder containing the minified site
+* `npm run preview` serves the _**dist**_ folder locally
+
+Requires Node 20.19+ or 22.12+.
 
 ---
 
