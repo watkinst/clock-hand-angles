@@ -4,78 +4,71 @@
   <meta charset="utf-8">
   <title>Clock Hand Angles</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous">
+  <meta name="description" content="See the angle between a clock's hour and minute hands, and every other time they make the same angle.">
+  <meta name="theme-color" content="#0b1526">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Ccircle r='14' fill='%230b1526' stroke='%235eead4' stroke-width='3'/%3E%3Cpath d='M0 0L-12.1-7A14 14 0 0 1 12.1-7Z' fill='%23fbbf24'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./scss/cha.scss">
 </head>
 <body>
-  <div class="container">
-    <div class="jumbotron">
-      <h1 class="title">Clock Hand Angles</h1>
+  <main class="page">
+    <header class="intro">
+      <h1>Clock Hand Angles</h1>
       <p>
         Set a time to see the angle between the hour and minute hands, and
         another time when those two hands make the same angle. Counting only
         whole seconds, most angles happen just twice every 12 hours!
       </p>
-    </div>
+    </header>
 
-    <div class="clocks">
-      <div class="clock-column left-clock">
-        <h2 class="clock-title">Your time: <span class="time"></span></h2>
-        <form name="timeform" class="controls time-form">
-          <div class="time-field">
-            <div class="input-group">
-              <label class="input-group-addon" for="hour">Hour</label>
-              <input type="number" inputmode="numeric" name="hour" id="hour" class="form-control hour" min="1" max="12" step="1" value="12">
-            </div>
-          </div>
-          <div class="time-field">
-            <div class="input-group">
-              <label class="input-group-addon" for="minute">Minute</label>
-              <input type="number" inputmode="numeric" name="minute" id="minute" class="form-control minute" min="0" max="59" step="1" value="0">
-            </div>
-          </div>
-          <div class="time-field">
-            <div class="input-group">
-              <label class="input-group-addon" for="second">Second</label>
-              <input type="number" inputmode="numeric" name="second" id="second" class="form-control second" min="0" max="59" step="1" value="0">
-            </div>
-          </div>
-        </form>
-        <div class="clock-panel">
-          <div class="info">
-            <div class="apart">Hour and minute hands are <strong class="angle"></strong> apart</div>
-            <span class="clockwise"></span>
-            <span class="counterclockwise"></span>
-          </div>
-          <div class="clock-face">
-            <!-- must specify how many pixels to draw on, using width and height properties -->
-            <canvas id="canvas" class="canvas" width="800" height="800"></canvas>
-          </div>
-        </div>
+    <section class="clock left-clock">
+      <div class="clock-face">
+        <!-- must specify how many pixels to draw on, using width and height properties -->
+        <canvas class="canvas" width="1200" height="1200"></canvas>
       </div>
+      <h2>Your time</h2>
+      <form name="timeform" class="time time-form">
+        <div class="time-field">
+          <input type="number" inputmode="numeric" name="hour" id="hour" min="1" max="12" step="1" value="10">
+          <label for="hour">Hour</label>
+        </div>
+        <span aria-hidden="true">:</span>
+        <div class="time-field">
+          <input type="number" inputmode="numeric" name="minute" id="minute" min="0" max="59" step="1" value="10">
+          <label for="minute">Minute</label>
+        </div>
+        <span aria-hidden="true">:</span>
+        <div class="time-field">
+          <input type="number" inputmode="numeric" name="second" id="second" min="0" max="59" step="1" value="0">
+          <label for="second">Second</label>
+        </div>
+      </form>
+    </section>
 
-      <div class="clock-column right-clock">
-        <h2 class="clock-title">Same angle at: <span class="time"></span></h2>
-        <div class="controls match-controls">
-          <button type="button" class="btn btn-default earlier" hidden>&lsaquo; Earlier</button>
-          <div class="match-status" aria-live="polite"></div>
-          <button type="button" class="btn btn-default later" hidden>Later &rsaquo;</button>
-          <button type="button" class="btn btn-default show-all" aria-expanded="false"></button>
-        </div>
-        <div class="clock-panel">
-          <div class="info">
-            <div class="apart">Hour and minute hands are <strong class="angle"></strong> apart</div>
-            <span class="clockwise"></span>
-            <span class="counterclockwise"></span>
-          </div>
-          <div class="clock-face">
-            <!-- must specify how many pixels to draw on, using width and height properties -->
-            <canvas id="canvas1" class="canvas" width="800" height="800"></canvas>
-          </div>
-        </div>
+    <section class="angles" aria-live="polite">
+      <p class="angle"></p>
+      <p class="angle-caption">between the hour and minute hands</p>
+      <p class="long-way-angle"></p>
+      <p class="angle-caption">the long way around</p>
+    </section>
+
+    <section class="clock right-clock">
+      <div class="clock-face">
+        <canvas class="canvas" width="1200" height="1200"></canvas>
       </div>
-    </div>
-  </div>
+      <h2>Same angle at</h2>
+      <p class="time match-time" aria-live="polite"></p>
+    </section>
+
+    <section class="matches">
+      <p class="match-status"></p>
+      <div class="timeline" hidden>
+        <button type="button" class="step earlier" aria-label="Earlier time">&lsaquo;</button>
+        <div class="track"></div>
+        <button type="button" class="step later" aria-label="Later time">&rsaquo;</button>
+      </div>
+      <button type="button" class="show-all" aria-expanded="false"></button>
+    </section>
+  </main>
   <script type="module" src="./ts/cha.ts"></script>
 </body>
 </html>

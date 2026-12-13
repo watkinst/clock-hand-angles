@@ -1,47 +1,53 @@
 import {
   TICKS_PER_CLOCK,
   TICKS_PER_HOUR,
-  TICKS_PER_MINUTE,
   angleBetweenHands,
   findMatchingTimes,
   formatTime,
   isWholeSecond,
   toTicks
 } from './angles';
+import { CLOCK_FONT, drawClockFace } from './clock-face';
 
 (function() {
 
-  interface clockPanel {
+  interface clock {
     ctx: CanvasRenderingContext2D,
-    angle: HTMLElement,
-    clockwise: HTMLElement,
-    counterclockwise: HTMLElement,
-    time: HTMLElement
+    // the time it's showing, which is in between two times while the hands move
+    ticks: number,
+    animation: number
   }
 
+  const SWEEP_MILLISECONDS: number = 450;
+  const reducedMotion: MediaQueryList = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   // clock on the left that is controlled by the time inputs
-  const leftClock: clockPanel = getClockPanel('.left-clock');
+  const leftClock: clock = getClock('.left-clock .canvas');
 
   // clock on the right that shows the other times with the same angle
-  const rightClock: clockPanel = getClockPanel('.right-clock');
+  const rightClock: clock = getClock('.right-clock .canvas');
 
   // the hour, minute, and second number inputs
-  const hour: HTMLInputElement = <HTMLInputElement>document.querySelector('#hour');
-  const minute: HTMLInputElement = <HTMLInputElement>document.querySelector('#minute');
-  const second: HTMLInputElement = <HTMLInputElement>document.querySelector('#second');
+  const hour: HTMLInputElement = find('#hour');
+  const minute: HTMLInputElement = find('#minute');
+  const second: HTMLInputElement = find('#second');
 
-  // steps through the matching times
-  const matchStatus: HTMLElement = <HTMLElement>document.querySelector('.match-status');
-  const earlier: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.earlier');
-  const later: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.later');
-  const showAll: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.show-all');
+  // the angle that both clocks share
+  const angleText: HTMLElement = find('.angle');
+  const longWayText: HTMLElement = find('.long-way-angle');
 
-  // slightly shrink the radius to allow for some
-  // padding between the clock and the canvas edge
-  const radius: number = leftClock.ctx.canvas.height / 2 * 0.90;
+  // shows the matching times, and steps through them
+  const matchTime: HTMLElement = find('.match-time');
+  const matchStatus: HTMLElement = find('.match-status');
+  const timeline: HTMLElement = find('.timeline');
+  const track: HTMLElement = find('.track');
+  const earlier: HTMLButtonElement = find('.earlier');
+  const later: HTMLButtonElement = find('.later');
+  const showAll: HTMLButtonElement = find('.show-all');
 
-  // times that form the same angle as the clock on
-  // the left, and which of them we are showing
+  // the time from the inputs, the times that form the
+  // same angle, and which of them we are showing
+  let yourTime: number = 0;
   let matches: number[] = [];
   let currentMatch: number = 0;
 
@@ -54,22 +60,42 @@ import {
 
   for (const input of [hour, minute, second]) {
     readInput(input);
+    showValue(input);
 
     // redraw the clocks whenever one of the inputs changes
-    input.addEventListener("input", function() {
+    input.addEventListener("input", function(evt) {
       readInput(input);
       draw();
+
+      // the arrows drop the leading zero, so put it back right away. Leave
+      // the number alone while they are typing, as they may not be finished
+      const isTyping: boolean = evt instanceof InputEvent && evt.inputType !== 'insertReplacementText';
+      if (!isTyping) {
+        tidyInput(input);
+      }
     });
 
     // once they finish typing, show the number we actually used
     input.addEventListener("change", function() {
-      input.value = String(validValues.get(input));
+      tidyInput(input);
     });
 
-    // so typing replaces the old number
+    // select the old number when they click into an input, so typing replaces it
     // ( browsers already do this when tabbing into an input )
-    input.addEventListener("click", function() {
-      input.select();
+    input.addEventListener("pointerdown", function() {
+      if (document.activeElement === input) {
+        return;
+      }
+
+      // an input remembers its selection from last time, and clicking on selected
+      // text clears the selection. Setting the value again makes it forget
+      const value: string = input.value;
+      input.value = '';
+      input.value = value;
+
+      input.addEventListener("click", function() {
+        input.select();
+      }, { once: true });
     });
   }
 
@@ -84,25 +110,26 @@ import {
     showMatch(0);
   });
 
-  // render the initial clocks
+  // render the initial clocks, and again once the font for the numbers is ready
   draw();
+  document.fonts.load(CLOCK_FONT).then(function() {
+    drawClockFace(leftClock.ctx, leftClock.ticks);
+    drawClockFace(rightClock.ctx, rightClock.ticks);
+  });
 
-  function getClockPanel(selector: string): clockPanel {
-    const panel: HTMLElement = <HTMLElement>document.querySelector(selector);
-    const canvas: HTMLCanvasElement = <HTMLCanvasElement>panel.querySelector('.canvas');
+  function find<T extends HTMLElement>(selector: string): T {
+    return <T>document.querySelector(selector);
+  }
+
+  function getClock(selector: string): clock {
+    const canvas: HTMLCanvasElement = find(selector);
     const ctx: CanvasRenderingContext2D = canvas.getContext("2d")!;
 
     // moves the circle origin to the center of the
     // canvas, so we get to see the whole clock
     ctx.translate(canvas.width / 2, canvas.height / 2);
 
-    return {
-      ctx: ctx,
-      angle: <HTMLElement>panel.querySelector('.angle'),
-      clockwise: <HTMLElement>panel.querySelector('.clockwise'),
-      counterclockwise: <HTMLElement>panel.querySelector('.counterclockwise'),
-      time: <HTMLElement>panel.querySelector('.time')
-    };
+    return { ctx: ctx, ticks: NaN, animation: 0 };
   }
 
   function readInput(input: HTMLInputElement): void {
@@ -116,251 +143,135 @@ import {
     validValues.set(input, Math.min(Math.max(value, Number(input.min)), Number(input.max)));
   }
 
-  function draw(): void {
-    const ticks: number = toTicks(validValues.get(hour)!, validValues.get(minute)!, validValues.get(second)!);
+  function tidyInput(input: HTMLInputElement): void {
+    showValue(input);
 
-    drawClock(leftClock, ticks);
-    matches = findMatchingTimes(ticks);
+    // still using it, e.g. clicking the arrows, so
+    // keep it selected for typing to replace it
+    if (document.activeElement === input) {
+      input.select();
+    }
+  }
+
+  // minutes and seconds always have two digits, like on a digital clock
+  function showValue(input: HTMLInputElement): void {
+    input.value = String(validValues.get(input)).padStart(input === hour ? 1 : 2, '0');
+  }
+
+  function draw(): void {
+    yourTime = toTicks(validValues.get(hour)!, validValues.get(minute)!, validValues.get(second)!);
+    setClock(leftClock, yourTime);
+
+    const angle: number = angleBetweenHands(yourTime);
+    angleText.textContent = formatAngle(Math.min(angle, 360 - angle));
+    longWayText.textContent = formatAngle(Math.max(angle, 360 - angle));
+
+    matches = findMatchingTimes(yourTime);
 
     // start with the only match that falls on a whole second. Zero and 180
     // degrees don't have one, so start with the next time the angle occurs
     let firstMatch: number = matches.findIndex(isWholeSecond);
     if (firstMatch === -1) {
       firstMatch = matches.findIndex(function(match) {
-        return match > ticks;
+        return match > yourTime;
       });
     }
     matches = matches.slice(firstMatch).concat(matches.slice(0, firstMatch));
 
+    drawTrack();
     showMatch(0);
   }
 
-  // draws a matching time on the clock on the right
+  // a 12 hour timeline, with a mark for every time that forms this angle
+  function drawTrack(): void {
+    track.replaceChildren();
+
+    for (let i: number = 0; i <= 12; i++) {
+      addToTrack('span', 'track-hour', i * TICKS_PER_HOUR).textContent = String(i || 12);
+    }
+
+    addToTrack('span', 'track-you', yourTime).title = 'Your time, ' + formatTime(yourTime);
+
+    matches.forEach(function(match, index) {
+      const button: HTMLElement = addToTrack('button', 'track-match', match);
+      button.setAttribute('type', 'button');
+      button.setAttribute('aria-label', formatTime(match));
+      button.title = formatTime(match);
+      button.addEventListener("click", function() {
+        showMatch(index);
+      });
+    });
+  }
+
+  function addToTrack(tag: string, className: string, ticks: number): HTMLElement {
+    const element: HTMLElement = document.createElement(tag);
+    element.className = className;
+    element.style.setProperty('--position', ticks / TICKS_PER_CLOCK * 100 + '%');
+    track.appendChild(element);
+    return element;
+  }
+
+  // shows a matching time on the clock on the right
   function showMatch(index: number): void {
     // wrap around at either end
     currentMatch = (index + matches.length) % matches.length;
 
     const match: number = matches[currentMatch];
-    drawClock(rightClock, match);
+    setClock(rightClock, match);
+    matchTime.textContent = formatTime(match);
 
-    if (showingAll) {
-      matchStatus.textContent = (currentMatch + 1) + ' of ' + matches.length;
-    } else if (isWholeSecond(match)) {
-      matchStatus.textContent = 'The only other time on a whole second';
-    } else {
-      matchStatus.textContent = 'The next time this angle happens';
+    track.querySelectorAll('.track-match').forEach(function(button, i) {
+      button.setAttribute('aria-current', String(i === currentMatch));
+    });
+
+    matchStatus.textContent = isWholeSecond(match) ?
+      'It’s the mirror image of your time, and the only other match on a whole second.' :
+      'No other whole second makes this angle, so this is the next time it happens.';
+
+    matchStatus.hidden = showingAll;
+    timeline.hidden = !showingAll;
+    showAll.textContent = showingAll ? 'Show one' : 'Show all ' + matches.length + ' matches';
+    showAll.setAttribute('aria-expanded', String(showingAll));
+  }
+
+  // sweeps the hands around to a new time
+  function setClock(clock: clock, ticks: number): void {
+    cancelAnimationFrame(clock.animation);
+
+    // nothing to sweep from when the page loads
+    if (Number.isNaN(clock.ticks) || reducedMotion.matches) {
+      clock.ticks = ticks;
+      drawClockFace(clock.ctx, ticks);
+      return;
     }
 
-    earlier.hidden = !showingAll;
-    later.hidden = !showingAll;
-    showAll.textContent = showingAll ? 'Show one' : 'Show all ' + matches.length + ' times';
-    showAll.setAttribute('aria-expanded', String(showingAll));
+    const from: number = clock.ticks;
+    const started: number = performance.now();
+
+    // whichever way around the clock is shorter
+    let distance: number = ticks - from;
+    if (Math.abs(distance) > TICKS_PER_CLOCK / 2) {
+      distance -= Math.sign(distance) * TICKS_PER_CLOCK;
+    }
+
+    function step(now: number): void {
+      const progress: number = Math.min(Math.max((now - started) / SWEEP_MILLISECONDS, 0), 1);
+      const eased: number = 1 - Math.pow(1 - progress, 3);
+
+      // finish on the exact time
+      clock.ticks = (progress === 1) ? ticks : (from + distance * eased + TICKS_PER_CLOCK) % TICKS_PER_CLOCK;
+      drawClockFace(clock.ctx, clock.ticks);
+
+      if (progress < 1) {
+        clock.animation = requestAnimationFrame(step);
+      }
+    }
+
+    clock.animation = requestAnimationFrame(step);
   }
 
   // e.g. 7.5° or 82.4917°
   function formatAngle(degrees: number): string {
     return Number(degrees.toFixed(4)) + '°';
-  }
-
-  function drawClock(clock: clockPanel, ticks: number): void {
-    const ctx: CanvasRenderingContext2D = clock.ctx;
-    const canvas: HTMLCanvasElement = ctx.canvas;
-    const angle: number = angleBetweenHands(ticks);
-
-    // remove the prior clock
-    ctx.clearRect(-canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
-
-    // so line styles don't carry over into the next clock we draw
-    ctx.save();
-
-    drawFace(ctx, radius);
-    drawDegreeNumbers(ctx, radius, false);
-    drawDegreeNumbers(ctx, radius, true);
-    drawDegreeMarkers(ctx, radius);
-    drawTimeNumbers(ctx, radius);
-    drawTime(ctx, radius, ticks);
-    drawAngles(ctx, radius, ticks);
-
-    ctx.restore();
-
-    // from the hour hand to the minute hand, in either direction
-    clock.clockwise.textContent = formatAngle(angle) + ' clockwise';
-    clock.counterclockwise.textContent = formatAngle(360 - angle) + ' counterclockwise';
-    clock.angle.textContent = formatAngle(Math.min(angle, 360 - angle));
-    clock.time.textContent = formatTime(ticks);
-  }
-
-  function drawFace(ctx: CanvasRenderingContext2D, radius: number): void {
-    ctx.beginPath();
-
-    // Parameter          Description
-    // x                  The x-coordinate of the center of the circle
-    // y                  The y-coordinate of the center of the circle
-    // r                  The radius of the circle
-    // sAngle             The starting angle, in radians (0 is at the 3 o'clock
-    //                    position of the arc's circle, just like on a unit circle)
-    // eAngle             The ending angle, in radians
-    // counterclockwise   Optional. Specifies whether the drawing should be
-    //                    counterclockwise or clockwise. False is default, and
-    //                    indicates clockwise, while true indicates counter-clockwise.
-    ctx.arc(0, 0, radius, 0, 2*Math.PI);
-
-    // clock face color
-    ctx.fillStyle = 'white';
-
-    // fills the clock face
-    // with the above color
-    ctx.fill();
-
-    // draws the outside ring of the clock
-    const grad: CanvasGradient = ctx.createRadialGradient(0,0,radius*0.95, 0,0,radius*1.05);
-    grad.addColorStop(0, '#333');
-    grad.addColorStop(0.5, 'white');
-    grad.addColorStop(1, '#333');
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = radius*0.1;
-    ctx.stroke();
-    ctx.beginPath();
-
-    // draws the center dot on the clock
-    ctx.arc(0, 0, radius*0.05, 0, 2*Math.PI);
-    ctx.fillStyle = '#333';
-    ctx.fill();
-  }
-
-  function drawDegreeNumbers(ctx: CanvasRenderingContext2D, radius: number, reverse: boolean): void {
-    let ang: number = 0;
-
-    ctx.font = radius*0.04 + "px arial";
-    ctx.textBaseline="middle";
-    ctx.textAlign="center";
-
-    // so we start at 3 o'clock
-    // and move clockwise
-    ctx.rotate(Math.PI/2);
-
-    if (reverse) {
-      for(let num: number = 0; num < 36; num++){
-        ang = num * Math.PI/18;
-        ctx.fillStyle = 'red';
-        ctx.rotate(ang);
-        ctx.translate(0, -radius*0.58);
-        ctx.fillText((num*10).toString(), 0, 0);
-        ctx.translate(0, radius*0.58);
-        ctx.rotate(-ang);
-      }
-    } else {
-      for(let num: number = 36; num > 0; num--){
-        ang = num * -Math.PI/18;
-        ctx.fillStyle = 'blue';
-        ctx.rotate(ang);
-        ctx.translate(0, -radius*0.68);
-        ctx.fillText((num*10).toString(), 0, 0);
-        ctx.translate(0, radius*0.68);
-        ctx.rotate(-ang);
-      }
-    }
-
-    ctx.rotate(-Math.PI/2);
-  }
-
-  function drawDegreeMarkers(ctx: CanvasRenderingContext2D, radius: number): void {
-    let ang: number = 0;
-
-    // so we start at 3 o'clock
-    ctx.rotate(Math.PI/2);
-
-    for(let num = 0; num < 360; num++) {
-      ang = num * Math.PI/180;
-      ctx.lineWidth = 1;
-      ctx.fillStyle = 'black';
-      ctx.rotate(ang);
-
-      ctx.beginPath();
-
-      if (num === 0 || num % 5 === 0) {
-        ctx.moveTo(0, -radius*0.71);
-        ctx.lineTo(0, -radius*.76);
-        ctx.stroke();
-      } else {
-        ctx.moveTo(0, -radius*0.73);
-        ctx.lineTo(0, -radius*.76);
-        ctx.stroke();
-      }
-
-      ctx.moveTo(0,0);
-      ctx.rotate(-ang);
-    }
-
-    ctx.rotate(-Math.PI/2);
-  }
-
-  function drawTimeNumbers(ctx: CanvasRenderingContext2D, radius: number): void {
-    let ang: number = 0;
-
-    ctx.font = radius*0.13 + "px arial";
-    ctx.textBaseline="middle";
-    ctx.textAlign="center";
-    for(let num: number = 1; num < 13; num++){
-      ang = num * Math.PI / 6;
-      ctx.fillStyle = 'black';
-      ctx.rotate(ang);
-      ctx.translate(0, -radius*0.85);       // we are rotating the canvas
-      ctx.rotate(-ang);                     // here to make the clock
-      ctx.fillText(num.toString(), 0, 0);   // numbers straight up and down
-      ctx.rotate(ang);
-      ctx.translate(0, radius*0.85);
-      ctx.rotate(-ang);
-    }
-  }
-
-  function drawTime(ctx: CanvasRenderingContext2D, radius: number, ticks: number): void {
-    drawHand(ctx, handPosition(ticks, TICKS_PER_CLOCK), radius*0.71, radius*0.03);
-    drawHand(ctx, handPosition(ticks, TICKS_PER_HOUR), radius*0.8, radius*0.03);
-    drawHand(ctx, handPosition(ticks, TICKS_PER_MINUTE), radius*0.9, radius*0.01);
-  }
-
-  // radians, clockwise from 12 o'clock, for a hand
-  // that goes around once every ticksPerTurn
-  function handPosition(ticks: number, ticksPerTurn: number): number {
-    return (ticks % ticksPerTurn) / ticksPerTurn * 2*Math.PI;
-  }
-
-  // draw each clock hand
-  function drawHand(ctx: CanvasRenderingContext2D, pos: number, length: number, width: number): void {
-    ctx.beginPath();
-    ctx.lineWidth = width;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(0,0,0,0.3)";
-    ctx.moveTo(0,0);
-    ctx.rotate(pos);
-    ctx.lineTo(0, -length); // negative length because the context has been rotated
-    ctx.stroke();
-    ctx.rotate(-pos);
-  }
-
-  // draw the angle between the hour and minute hand
-  function drawAngles(ctx: CanvasRenderingContext2D, radius: number, ticks: number): void {
-    const hourPosition: number = handPosition(ticks, TICKS_PER_CLOCK);
-    const minutePosition: number = handPosition(ticks, TICKS_PER_HOUR);
-    const angle: number = angleBetweenHands(ticks) * Math.PI/180;
-
-    // so we start at 12 o'clock
-    ctx.rotate(-Math.PI/2);
-
-    // inner angle
-    ctx.beginPath();
-    ctx.arc(0, 0, radius*0.55, minutePosition, minutePosition + 2*Math.PI - angle);
-    ctx.strokeStyle = 'red';
-    ctx.stroke();
-
-    // outer angle, as a full circle when the hands overlap
-    // so there are still angle lines to see on page load
-    ctx.beginPath();
-    ctx.arc(0, 0, radius*0.65, hourPosition, hourPosition + (angle || 2*Math.PI));
-    ctx.strokeStyle = 'blue';
-    ctx.stroke();
-
-    ctx.rotate(Math.PI/2);
   }
 })();
