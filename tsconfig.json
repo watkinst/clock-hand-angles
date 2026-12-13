@@ -6,8 +6,7 @@
     "moduleDetection": "force",
     "lib": ["es2022", "dom", "dom.iterable"],
     "types": [],
-    "strict": false,
-    "noImplicitAny": true,
+    "strict": true,
     "noEmit": true
   },
   "include": [

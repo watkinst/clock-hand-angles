@@ -38,7 +38,7 @@
     });
   }
 
-  const ctx: CanvasRenderingContext2D = canvas.getContext("2d");
+  const ctx: CanvasRenderingContext2D = canvas.getContext("2d")!;
   let radius: number = canvas.height / 2;
 
   let outerAngleDegrees: number = 0;
@@ -62,7 +62,7 @@
     drawDegreeMarkers(ctx, radius);
     drawTimeNumbers(ctx, radius);
     drawTime(ctx, radius);
-    drawAngles(ctx, radius, null, false);
+    drawAngles(ctx, radius, null);
 
     // does the angle between the clock hands
     // occur anywhere else on the clock face?
@@ -95,11 +95,6 @@
 
     // all canvases on our page
     let canvases: NodeListOf<Element> = document.querySelectorAll('.canvas');
-
-    // used to create a new canvas and context that
-    // gets used if a matching angle is found
-    let newCanvas: HTMLCanvasElement = null;
-    let context: CanvasRenderingContext2D = null;
 
     // check through all hours, beginning at
     // noon (0), looking for a matching angle
@@ -167,12 +162,13 @@
     // to remove is not there on initial page load
     for (let i: number = 0; i < canvases.length; i++) {
       if (i !== 0) {
-        canvases[i].parentNode.removeChild(canvases[i]);
+        canvases[i].remove();
       }
     }
 
-    // create and append a new canvas
-    newCanvas = <HTMLCanvasElement>document.createElement('canvas');
+    // create and append a new canvas that
+    // gets used if a matching angle is found
+    const newCanvas: HTMLCanvasElement = document.createElement('canvas');
     newCanvas.setAttribute('id', 'canvas1');
     newCanvas.setAttribute('class', 'canvas');
     newCanvas.setAttribute('width', '800');
@@ -180,7 +176,7 @@
 
     secondCanvas.appendChild(newCanvas);
 
-    context = newCanvas.getContext("2d");
+    const context: CanvasRenderingContext2D = newCanvas.getContext("2d")!;
 
     // must reset radius before translating
     radius = radius * 1.1111111111111111;
@@ -205,7 +201,7 @@
     drawDegreeMarkers(ctx, radius);
     drawTimeNumbers(ctx, radius);
     drawAdditionalTime(ctx, radius, time);
-    drawAngles(ctx, radius, time, true);
+    drawAngles(ctx, radius, time);
   }
 
   // draws the time on the clock on the right
@@ -229,7 +225,6 @@
   }
 
   function drawFace(ctx: CanvasRenderingContext2D, radius: number): void {
-    let grad: CanvasGradient = null;
     ctx.beginPath();
 
     // Parameter          Description
@@ -252,7 +247,7 @@
     ctx.fill();
 
     // draws the outside ring of the clock
-    grad = ctx.createRadialGradient(0,0,radius*0.95, 0,0,radius*1.05);
+    const grad: CanvasGradient = ctx.createRadialGradient(0,0,radius*0.95, 0,0,radius*1.05);
     grad.addColorStop(0, '#333');
     grad.addColorStop(0.5, 'white');
     grad.addColorStop(1, '#333');
@@ -414,10 +409,11 @@
   }
 
   // draw the angle between the hour and minute hand
-  function drawAngles(ctx: CanvasRenderingContext2D, radius: number, time: timeToRender, additional: boolean): void {
-    let h: number = (additional) ? Number(time.hour) : Number(hour.value);
-    let m: number = (additional) ? Number(time.minutes) : Number(minute.value);
-    let s: number = (additional) ? Number(time.seconds) : Number(second.value);
+  // time is null for the clock on the left, which uses the time inputs
+  function drawAngles(ctx: CanvasRenderingContext2D, radius: number, time: timeToRender | null): void {
+    let h: number = (time) ? Number(time.hour) : Number(hour.value);
+    let m: number = (time) ? Number(time.minutes) : Number(minute.value);
+    let s: number = (time) ? Number(time.seconds) : Number(second.value);
 
     let startPosition: number = convertToRadians('minutes', h, m, s);
     let endPosition: number = convertToRadians('hours', h, m, s);
@@ -455,7 +451,7 @@
       innerAngleDegrees = -(360 - innerAngleDegrees);
     }
 
-    if (additional) {
+    if (time) {
       // assign to right hand clock
       c2_posAngle.innerHTML = (outerAngleDegrees.toFixed(4)).toString();
       c2_negAngle.innerHTML = (innerAngleDegrees.toFixed(4)).toString();
