@@ -1,227 +1,193 @@
+import {
+  TICKS_PER_CLOCK,
+  TICKS_PER_HOUR,
+  TICKS_PER_MINUTE,
+  angleBetweenHands,
+  findMatchingTimes,
+  formatTime,
+  isWholeSecond,
+  toTicks
+} from './angles';
+
 (function() {
 
-  interface timeToRender {
-    hour: number,
-    minutes: number,
-    seconds: number
+  interface clockPanel {
+    ctx: CanvasRenderingContext2D,
+    angle: HTMLElement,
+    clockwise: HTMLElement,
+    counterclockwise: HTMLElement,
+    time: HTMLElement
   }
 
   // clock on the left that is controlled by the time inputs
-  const canvas: HTMLCanvasElement = <HTMLCanvasElement>document.querySelector('#canvas');
+  const leftClock: clockPanel = getClockPanel('.left-clock');
 
-  // the panel that holds the second clock
-  const panel2: HTMLElement = <HTMLElement>document.querySelector('.clock-panel-2');
-
-  // where we append the clock that appears on the right
-  const secondCanvas: HTMLCanvasElement = <HTMLCanvasElement>document.querySelector('.second-canvas');
-
-  // areas to display exact angles from both clocks
-  const c1_negAngle: HTMLElement = <HTMLElement>document.querySelector('.c1-neg-angle');
-  const c1_posAngle: HTMLElement = <HTMLElement>document.querySelector('.c1-pos-angle');
-  const c2_negAngle: HTMLElement = <HTMLElement>document.querySelector('.c2-neg-angle');
-  const c2_posAngle: HTMLElement = <HTMLElement>document.querySelector('.c2-pos-angle');
+  // clock on the right that shows the other times with the same angle
+  const rightClock: clockPanel = getClockPanel('.right-clock');
 
   // the hour, minute, and second number inputs
   const hour: HTMLInputElement = <HTMLInputElement>document.querySelector('#hour');
   const minute: HTMLInputElement = <HTMLInputElement>document.querySelector('#minute');
   const second: HTMLInputElement = <HTMLInputElement>document.querySelector('#second');
 
-  // disable typing in the number inputs and
-  // redraw the clocks whenever one of them changes
-  const numberInputs: NodeListOf<Element> = document.querySelectorAll('[type="number"]');
-  for (let i: number = 0; i < numberInputs.length; i++) {
-    numberInputs[i].addEventListener("keypress", function(evt) {
-      evt.preventDefault();
-    });
-    numberInputs[i].addEventListener("input", function() {
-      draw(ctx);
-    });
-  }
-
-  const ctx: CanvasRenderingContext2D = canvas.getContext("2d")!;
-  let radius: number = canvas.height / 2;
-
-  let outerAngleDegrees: number = 0;
-  let innerAngleDegrees: number = 0;
-
-  // moves the circle origin to the center of the
-  // canvas, so we get to see the whole clock
-  ctx.translate(radius, radius);
+  // steps through the matching times
+  const matchStatus: HTMLElement = <HTMLElement>document.querySelector('.match-status');
+  const earlier: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.earlier');
+  const later: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.later');
+  const showAll: HTMLButtonElement = <HTMLButtonElement>document.querySelector('.show-all');
 
   // slightly shrink the radius to allow for some
   // padding between the clock and the canvas edge
-  radius = radius * 0.90;
+  const radius: number = leftClock.ctx.canvas.height / 2 * 0.90;
 
-  // render the initial clock
-  draw(ctx);
+  // times that form the same angle as the clock on
+  // the left, and which of them we are showing
+  let matches: number[] = [];
+  let currentMatch: number = 0;
 
-  function draw(ctx: CanvasRenderingContext2D): void {
-    drawFace(ctx, radius);
-    drawDegreeNumbers(ctx, radius, false);
-    drawDegreeNumbers(ctx, radius, true);
-    drawDegreeMarkers(ctx, radius);
-    drawTimeNumbers(ctx, radius);
-    drawTime(ctx, radius);
-    drawAngles(ctx, radius, null);
+  // only one matching time is shown until someone asks for the rest
+  let showingAll: boolean = false;
 
-    // does the angle between the clock hands
-    // occur anywhere else on the clock face?
-    findSameAngle();
+  // the last valid number from each input, so the clocks
+  // keep their time while someone clears a box to type
+  const validValues: Map<HTMLInputElement, number> = new Map();
+
+  for (const input of [hour, minute, second]) {
+    readInput(input);
+
+    // redraw the clocks whenever one of the inputs changes
+    input.addEventListener("input", function() {
+      readInput(input);
+      draw();
+    });
+
+    // once they finish typing, show the number we actually used
+    input.addEventListener("change", function() {
+      input.value = String(validValues.get(input));
+    });
+
+    // so typing replaces the old number
+    // ( browsers already do this when tabbing into an input )
+    input.addEventListener("click", function() {
+      input.select();
+    });
   }
 
-  function findSameAngle(): void {
-    // distance moved per second
-    const hourHandDps: number = 0.008333333333333;
-    const minuteHandDps: number = 0.1;
+  earlier.addEventListener("click", function() {
+    showMatch(currentMatch - 1);
+  });
+  later.addEventListener("click", function() {
+    showMatch(currentMatch + 1);
+  });
+  showAll.addEventListener("click", function() {
+    showingAll = !showingAll;
+    showMatch(0);
+  });
 
-    // holds any times with a matching
-    // angle between the clock hands
-    const timesToRender: timeToRender[] = [];
+  // render the initial clocks
+  draw();
 
-    // degrees moved and difference
-    let hourHandDegreesMoved: number = 0;
-    let minuteHandDegreesMoved: number = 0;
-    let difference: number = 0;
+  function getClockPanel(selector: string): clockPanel {
+    const panel: HTMLElement = <HTMLElement>document.querySelector(selector);
+    const canvas: HTMLCanvasElement = <HTMLCanvasElement>panel.querySelector('.canvas');
+    const ctx: CanvasRenderingContext2D = canvas.getContext("2d")!;
 
-    // our tolerance for error
-    const acceptedDiff: number = 0.001;
+    // moves the circle origin to the center of the
+    // canvas, so we get to see the whole clock
+    ctx.translate(canvas.width / 2, canvas.height / 2);
 
-    // the hour we are currently checking
-    let currentHour: number = 0;
+    return {
+      ctx: ctx,
+      angle: <HTMLElement>panel.querySelector('.angle'),
+      clockwise: <HTMLElement>panel.querySelector('.clockwise'),
+      counterclockwise: <HTMLElement>panel.querySelector('.counterclockwise'),
+      time: <HTMLElement>panel.querySelector('.time')
+    };
+  }
 
-    // minutes and seconds where a matching angle occurs
-    let minutes: number = 0;
-    let seconds: number = 0;
-
-    // all canvases on our page
-    let canvases: NodeListOf<Element> = document.querySelectorAll('.canvas');
-
-    // check through all hours, beginning at
-    // noon (0), looking for a matching angle
-    for (let i: number = 0; i <= 330; i += 30) {
-      // check all 3600 seconds in each hour
-      for (let j: number = 0; j <= 3600; j++) {
-        hourHandDegreesMoved = i + (j * hourHandDps);
-        minuteHandDegreesMoved = j * minuteHandDps;
-        difference = minuteHandDegreesMoved - hourHandDegreesMoved;
-
-        currentHour = 0;
-
-        switch (i) {
-          case 0:
-            currentHour = 12;
-            break;
-          default:
-            currentHour = i / 30;
-        }
-
-        // if the angle ( difference ) between the clock hands at the time
-        // being tested is within 1/1000th of a degree of the positive or
-        // negative angle formed by the first clock's hour and minute hands
-        // then we have a match
-        if((Math.abs(difference - innerAngleDegrees) < acceptedDiff) ||
-           (Math.abs(difference + innerAngleDegrees) < acceptedDiff) ||
-           (Math.abs(difference - outerAngleDegrees) < acceptedDiff) ||
-           (Math.abs(difference + outerAngleDegrees) < acceptedDiff)) {
-          // get minutes and seconds from our inner counter
-          minutes = (j - (j % 60)) / 60;
-          seconds = j % 60;
-
-          // bump the hours up if we have 60 minutes
-          if (minutes === 60) {
-            minutes = 0;
-            currentHour = currentHour + 1;
-          }
-
-          // avoid any hours like 0 or 13, 14, etc ...
-          currentHour = currentHour % 12;
-
-          if (currentHour == 0) {
-            currentHour = 12;
-          }
-
-          // the same angle can't occur within the same hour
-          if (currentHour != Number(hour.value)) {
-            timesToRender.push({
-              hour: currentHour,
-              minutes: minutes,
-              seconds: seconds
-            });
-          }
-        }
-      }
+  function readInput(input: HTMLInputElement): void {
+    // empty, or not a number
+    if (input.value === '') {
+      return;
     }
 
-    // since each angle actually occurs twice, but we only
-    // need the one that is not during the current hour
-    timesToRender.splice(1, 1);
+    // use the nearest whole number that is allowed
+    const value: number = Math.trunc(Number(input.value));
+    validValues.set(input, Math.min(Math.max(value, Number(input.min)), Number(input.max)));
+  }
 
-    // delete the prior canvas before
-    // creating and appending a new one
-    // Must do it this way because the one we want
-    // to remove is not there on initial page load
-    for (let i: number = 0; i < canvases.length; i++) {
-      if (i !== 0) {
-        canvases[i].remove();
-      }
+  function draw(): void {
+    const ticks: number = toTicks(validValues.get(hour)!, validValues.get(minute)!, validValues.get(second)!);
+
+    drawClock(leftClock, ticks);
+    matches = findMatchingTimes(ticks);
+
+    // start with the only match that falls on a whole second. Zero and 180
+    // degrees don't have one, so start with the next time the angle occurs
+    let firstMatch: number = matches.findIndex(isWholeSecond);
+    if (firstMatch === -1) {
+      firstMatch = matches.findIndex(function(match) {
+        return match > ticks;
+      });
     }
+    matches = matches.slice(firstMatch).concat(matches.slice(0, firstMatch));
 
-    // create and append a new canvas that
-    // gets used if a matching angle is found
-    const newCanvas: HTMLCanvasElement = document.createElement('canvas');
-    newCanvas.setAttribute('id', 'canvas1');
-    newCanvas.setAttribute('class', 'canvas');
-    newCanvas.setAttribute('width', '800');
-    newCanvas.setAttribute('height', '800');
+    showMatch(0);
+  }
 
-    secondCanvas.appendChild(newCanvas);
+  // draws a matching time on the clock on the right
+  function showMatch(index: number): void {
+    // wrap around at either end
+    currentMatch = (index + matches.length) % matches.length;
 
-    const context: CanvasRenderingContext2D = newCanvas.getContext("2d")!;
+    const match: number = matches[currentMatch];
+    drawClock(rightClock, match);
 
-    // must reset radius before translating
-    radius = radius * 1.1111111111111111;
-    context.translate(radius, radius);
-    radius = radius * 0.90
-
-    // if we got any matching times/angles
-    // then draw another clock
-    if (timesToRender.length) {
-      panel2.style.display = 'block';
-      drawAdditionalClock(context, timesToRender[0]);
+    if (showingAll) {
+      matchStatus.textContent = (currentMatch + 1) + ' of ' + matches.length;
+    } else if (isWholeSecond(match)) {
+      matchStatus.textContent = 'The only other time on a whole second';
     } else {
-      panel2.style.display = 'none';
+      matchStatus.textContent = 'The next time this angle happens';
     }
+
+    earlier.hidden = !showingAll;
+    later.hidden = !showingAll;
+    showAll.textContent = showingAll ? 'Show one' : 'Show all ' + matches.length + ' times';
+    showAll.setAttribute('aria-expanded', String(showingAll));
   }
 
-  // draws the clock on the right
-  function drawAdditionalClock(ctx: CanvasRenderingContext2D, time: timeToRender): void {
+  // e.g. 7.5° or 82.4917°
+  function formatAngle(degrees: number): string {
+    return Number(degrees.toFixed(4)) + '°';
+  }
+
+  function drawClock(clock: clockPanel, ticks: number): void {
+    const ctx: CanvasRenderingContext2D = clock.ctx;
+    const canvas: HTMLCanvasElement = ctx.canvas;
+    const angle: number = angleBetweenHands(ticks);
+
+    // remove the prior clock
+    ctx.clearRect(-canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+
+    // so line styles don't carry over into the next clock we draw
+    ctx.save();
+
     drawFace(ctx, radius);
     drawDegreeNumbers(ctx, radius, false);
     drawDegreeNumbers(ctx, radius, true);
     drawDegreeMarkers(ctx, radius);
     drawTimeNumbers(ctx, radius);
-    drawAdditionalTime(ctx, radius, time);
-    drawAngles(ctx, radius, time);
-  }
+    drawTime(ctx, radius, ticks);
+    drawAngles(ctx, radius, ticks);
 
-  // draws the time on the clock on the right
-  function drawAdditionalTime(ctx: CanvasRenderingContext2D, radius: number, time: timeToRender): void {
-    let h: number = Number(time.hour);
-    let m: number = Number(time.minutes);
-    let s: number = Number(time.seconds);
+    ctx.restore();
 
-    //hour
-    h = h % 12;
-    h = convertToRadians('hours', h, m, s);
-    drawHand(ctx, h, radius*0.71, radius*0.03);
-
-    //minute
-    m = convertToRadians('minutes', h, m, s);
-    drawHand(ctx, m, radius*0.8, radius*0.03);
-
-    // second
-    s = convertToRadians('seconds', h, m, s);
-    drawHand(ctx, s, radius*0.9, radius*0.01);
+    // from the hour hand to the minute hand, in either direction
+    clock.clockwise.textContent = formatAngle(angle) + ' clockwise';
+    clock.counterclockwise.textContent = formatAngle(360 - angle) + ' counterclockwise';
+    clock.angle.textContent = formatAngle(Math.min(angle, 360 - angle));
+    clock.time.textContent = formatTime(ticks);
   }
 
   function drawFace(ctx: CanvasRenderingContext2D, radius: number): void {
@@ -348,51 +314,16 @@
     }
   }
 
-  // draws the time on the clock on the left
-  function drawTime(ctx: CanvasRenderingContext2D, radius: number): void {
-    let h: number = Number(hour.value);
-    let m: number = Number(minute.value);
-    let s: number = Number(second.value);
-
-    //hour
-    h = h % 12;
-    h = convertToRadians('hours', h, m, s);
-    drawHand(ctx, h, radius*0.71, radius*0.03);
-
-    //minute
-    m = convertToRadians('minutes', h, m, s);
-    drawHand(ctx, m, radius*0.8, radius*0.03);
-
-    // second
-    s = convertToRadians('seconds', h, m, s);
-    drawHand(ctx, s, radius*0.9, radius*0.01);
+  function drawTime(ctx: CanvasRenderingContext2D, radius: number, ticks: number): void {
+    drawHand(ctx, handPosition(ticks, TICKS_PER_CLOCK), radius*0.71, radius*0.03);
+    drawHand(ctx, handPosition(ticks, TICKS_PER_HOUR), radius*0.8, radius*0.03);
+    drawHand(ctx, handPosition(ticks, TICKS_PER_MINUTE), radius*0.9, radius*0.01);
   }
 
-  function convertToRadians(unit: string, h: number, m: number, s: number): number {
-    let radians: number = 0;
-
-    // so the additional clock shows
-    // angle lines on page load
-    if (h == 0) {
-      h = 12;
-    }
-
-    switch(unit) {
-      case 'hours':
-        radians = (h*Math.PI/6) +          // 30 degrees for one hour
-                  (m*Math.PI/(6*60)) +     // 1/60th of 30 degrees for each minute
-                  (s*Math.PI/(6*60*60));   // 1/60th of 1/60th of 30 degrees for each second
-        break;
-      case 'minutes':
-        radians = (m*Math.PI/30) +
-                  (s*Math.PI/(30*60));     // 6 degrees per minute plus 1/60th of that for each second
-        break;
-      case 'seconds':
-        radians = (s*Math.PI/30);          // because the second hand points at each minute
-        break;
-    }
-
-    return radians;
+  // radians, clockwise from 12 o'clock, for a hand
+  // that goes around once every ticksPerTurn
+  function handPosition(ticks: number, ticksPerTurn: number): number {
+    return (ticks % ticksPerTurn) / ticksPerTurn * 2*Math.PI;
   }
 
   // draw each clock hand
@@ -409,59 +340,27 @@
   }
 
   // draw the angle between the hour and minute hand
-  // time is null for the clock on the left, which uses the time inputs
-  function drawAngles(ctx: CanvasRenderingContext2D, radius: number, time: timeToRender | null): void {
-    let h: number = (time) ? Number(time.hour) : Number(hour.value);
-    let m: number = (time) ? Number(time.minutes) : Number(minute.value);
-    let s: number = (time) ? Number(time.seconds) : Number(second.value);
-
-    let startPosition: number = convertToRadians('minutes', h, m, s);
-    let endPosition: number = convertToRadians('hours', h, m, s);
+  function drawAngles(ctx: CanvasRenderingContext2D, radius: number, ticks: number): void {
+    const hourPosition: number = handPosition(ticks, TICKS_PER_CLOCK);
+    const minutePosition: number = handPosition(ticks, TICKS_PER_HOUR);
+    const angle: number = angleBetweenHands(ticks) * Math.PI/180;
 
     // so we start at 12 o'clock
     ctx.rotate(-Math.PI/2);
 
     // inner angle
     ctx.beginPath();
-    ctx.arc(0, 0, radius*0.55, startPosition, endPosition);
+    ctx.arc(0, 0, radius*0.55, minutePosition, minutePosition + 2*Math.PI - angle);
     ctx.strokeStyle = 'red';
     ctx.stroke();
 
-    // outer angle
+    // outer angle, as a full circle when the hands overlap
+    // so there are still angle lines to see on page load
     ctx.beginPath();
-    ctx.arc(0, 0, radius*0.65, endPosition, startPosition);
+    ctx.arc(0, 0, radius*0.65, hourPosition, hourPosition + (angle || 2*Math.PI));
     ctx.strokeStyle = 'blue';
     ctx.stroke();
 
     ctx.rotate(Math.PI/2);
-
-    // outer angle in radians is (2*Math.PI - endPosition + startPosition)
-    outerAngleDegrees = (2*Math.PI - endPosition + startPosition) * 180/Math.PI;
-
-    // for when the minute hand wraps past the hour hand
-    if (outerAngleDegrees > 360) {
-      outerAngleDegrees = outerAngleDegrees - 360;
-    }
-
-    // inner angle in radians is (endPosition - startPosition)
-    innerAngleDegrees = -((endPosition - startPosition) * 180/Math.PI);
-
-    // for when the minute hand wraps past the hour hand
-    if (innerAngleDegrees > 0) {
-      innerAngleDegrees = -(360 - innerAngleDegrees);
-    }
-
-    if (time) {
-      // assign to right hand clock
-      c2_posAngle.innerHTML = (outerAngleDegrees.toFixed(4)).toString();
-      c2_negAngle.innerHTML = (innerAngleDegrees.toFixed(4)).toString();
-    } else {
-      // assign to left hand clock
-      c1_posAngle.innerHTML = (outerAngleDegrees.toFixed(4)).toString();
-      c1_negAngle.innerHTML = (innerAngleDegrees.toFixed(4)).toString();
-    }
-
   }
 })();
-
-
