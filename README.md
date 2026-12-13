@@ -6,7 +6,7 @@ Live link: [Clock Hand Angles][1]
 ---
 
 ## Motivation
-Inspired by a recruiting question I saw on LinkedIn that asked what the angle between the minute and hour hands was at 3:15pm. One of my peers challenged me to provide a visual solution using the html canvas element. I also wanted to see if the exact angle that occurred at 3:15 could be found between the hour and minute hands at any other valid time. It turns out that each exact angle only ever occurs twice, with zero degrees and 180 degrees being the only exceptions to that rule ( they only occur once ). Run the project to see for yourself!
+Inspired by a recruiting question I saw on LinkedIn that asked what the angle between the minute and hour hands was at 3:15pm. One of my peers challenged me to provide a visual solution using the html canvas element. I also wanted to see if the exact angle that occurred at 3:15 could be found between the hour and minute hands at any other valid time. It turns out that, for times in whole seconds, each exact angle only ever occurs twice, with zero degrees and 180 degrees being the only exceptions to that rule ( they only occur once ). Run the project to see for yourself!
 
 ---
 
@@ -22,6 +22,9 @@ Inspired by a recruiting question I saw on LinkedIn that asked what the angle be
 * `npm run preview` serves the _**dist**_ folder locally
 
 Requires Node 20.19+ or 22.12+.
+
+### Publishing
+Pushing to `main` builds the site and publishes it to the live link above, using the GitHub Actions workflow in _**.github/workflows/publish.yml**_. To publish again without a new commit, use the **Run workflow** button in the repo's **Actions** tab.
 
 ---
 
