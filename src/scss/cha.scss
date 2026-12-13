@@ -1,88 +1,93 @@
 @use 'variables' as *;
 
-// Bootstrap 3 sets the root font size to 10px, so 1rem is 10px
+@font-face {
+  font-display: swap;
+  font-family: 'Jost';
+  font-weight: 100 900;
+  src: url('@fontsource-variable/jost/files/jost-latin-wght-normal.woff2') format('woff2');
+}
 
-// Bootstrap's button styles would otherwise show hidden buttons
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 [hidden] {
   display: none !important;
 }
 
-.jumbotron {
-  background-color: $white;
+html {
+  background: $night;
+  color-scheme: dark;
 }
 
-.controls {
-  margin-bottom: 1rem;
+body {
+  color: $white;
+  font: 400 1.0625rem/1.45 'Jost', 'Futura', 'Helvetica Neue', sans-serif;
+  margin: 0;
 }
 
-.time-field {
-  margin-bottom: .5rem;
+h1,
+h2,
+p {
+  margin: 0;
+}
 
-  .input-group {
-    width: 100%;
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid $teal;
+  outline-offset: 3px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  margin: 0 auto;
+  max-width: 32rem;
+  padding: 2rem 1.25rem 2.5rem;
+}
+
+.intro {
+  h1 {
+    font-size: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+    text-wrap: balance;
   }
 
-  .input-group-addon {
-    width: 28%;
+  p {
+    color: $muted;
+    margin-top: .75rem;
+    text-wrap: pretty;
   }
 }
 
-.clock-title {
-  font-size: 2rem;
-  font-variant-numeric: tabular-nums;
-  margin: 0 0 1rem;
-}
+// Clocks
 
-.time {
-  font-weight: bold;
-}
-
-.match-controls {
+.clock {
   align-items: center;
   display: flex;
-  gap: .5rem;
-  min-height: 3.4rem;
+  flex-direction: column;
+
+  h2 {
+    color: $muted;
+    font-size: 1.0625rem;
+    font-weight: 400;
+    line-height: 1.2;
+    margin-top: 1rem;
+  }
 }
 
-.match-status {
-  flex: 1;
-  line-height: 1.2;
-}
-
-.earlier:not([hidden]) + .match-status {
-  text-align: center;
-}
-
-.clock-panel {
-  background-color: $gallery;
-  border: 1px solid $silver;
-  border-radius: .5rem;
-  margin-bottom: 1.5rem;
-  padding: 1rem;
-}
-
-.info {
-  display: flex;
-  flex-wrap: wrap;
-  font-variant-numeric: tabular-nums;
-  gap: 0 1.5rem;
-  justify-content: center;
-  margin-bottom: 1rem;
-}
-
-.apart {
-  flex-basis: 100%;
-  font-size: 1.6rem;
-  text-align: center;
-}
-
-// same colors as the angle lines on the clocks
-.clockwise {
-  color: $blue;
-}
-
-.counterclockwise {
-  color: $red;
+.clock-face {
+  width: 100%;
 }
 
 .canvas {
@@ -92,91 +97,295 @@
   width: 100%;
 }
 
-// Two clocks side by side, sized so that the whole page fits in the window.
-// Everything keeps its natural height apart from the clock faces, which
-// shrink to fit whatever is left.
-@media (min-width: 768px) {
-  // more room around the heading in taller windows
-  $heading-space: clamp(2rem, 4.5vh, 4rem);
+.time {
+  display: flex;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  justify-content: center;
+  line-height: 1.2;
+}
 
-  .container {
-    display: flex;
-    flex-direction: column;
+.time-form {
+  gap: .375rem;
+}
+
+.time-field {
+  display: flex;
+  flex-direction: column;
+
+  input {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid $line;
+    border-radius: 0;
+    height: 1.2em;
+    padding: 0;
+    position: relative;
+    text-align: center;
+    width: 2em;
+
+    // plain arrows instead of the browser's boxed ones, placed
+    // so they don't push the number off center
+    &::-webkit-inner-spin-button {
+      appearance: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 48' fill='none' stroke='%23a9b8ce' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17l4-4 4 4M4 31l4 4 4-4'/%3E%3C/svg%3E") center / 1rem 3rem no-repeat;
+      cursor: pointer;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 1rem;
+    }
+
+    &:hover::-webkit-inner-spin-button,
+    &:focus::-webkit-inner-spin-button {
+      opacity: 1;
+    }
+
+    &:hover {
+      border-color: $muted;
+    }
+
+    // the number and the line below it show which input is in use,
+    // instead of the box that browsers put around selected text
+    &:focus {
+      border-color: $teal;
+      color: $teal;
+      outline: none;
+    }
+
+    &::selection {
+      background: transparent;
+      color: $teal;
+    }
+  }
+
+  label {
+    color: $muted;
+    font-size: .875rem;
+    font-weight: 400;
+    line-height: 1.3;
+    margin-top: .25rem;
+    text-align: center;
+  }
+}
+
+// The angle both clocks share
+
+.angles {
+  container-type: inline-size;
+  text-align: center;
+}
+
+// The same size for every angle, so nothing moves around as the time
+// changes. The longest ones, like 118.2083°, are just over 4.5em wide.
+.angle {
+  color: $amber;
+  font-size: min(6rem, 21cqi);
+  font-weight: 600;
+  letter-spacing: -.03em;
+  line-height: 1;
+}
+
+.angle-caption {
+  color: $muted;
+  margin-top: .375rem;
+}
+
+.long-way-angle {
+  color: $teal;
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1;
+  margin-top: 1.25rem;
+}
+
+// Every time with this angle
+
+.matches {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.match-status {
+  color: $muted;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.show-all,
+.step {
+  background: none;
+  border: 1px solid $line;
+  cursor: pointer;
+  flex: none;
+
+  &:hover {
+    border-color: $teal;
+  }
+}
+
+.show-all {
+  border-radius: 1.375rem;
+  height: 2.75rem;
+  padding: 0 1.25rem;
+}
+
+.timeline {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+}
+
+.step {
+  border-radius: 50%;
+  font-size: 1.5rem;
+  height: 2.75rem;
+  line-height: 1;
+  padding: 0 0 .2em;
+  width: 2.75rem;
+}
+
+.track {
+  border-top: 2px solid $line;
+  flex: 1;
+  height: 1.75rem;
+  margin: 1.25rem .5rem 0;
+  position: relative;
+}
+
+.track-hour,
+.track-match,
+.track-you {
+  left: var(--position);
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.track-hour {
+  color: $muted;
+  font-size: .875rem;
+  top: .5rem;
+
+  // too many to fit on a phone
+  &:nth-child(even) {
+    display: none;
+  }
+}
+
+.track-match {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  height: 2rem;
+  padding: 0;
+  top: calc(-1rem - 1px);
+  width: 1rem;
+
+  &::before {
+    background: $muted;
+    border-radius: 2px;
+    content: '';
+    display: block;
+    height: .875rem;
+    margin: 0 auto;
+    width: 3px;
+  }
+
+  &:hover::before {
+    background: $white;
+  }
+
+  &[aria-current='true'] {
+    z-index: 1;
+
+    &::before {
+      background: $amber;
+      height: 1.5rem;
+      width: 5px;
+    }
+  }
+}
+
+.track-you {
+  background: $night;
+  border: 3px solid $white;
+  border-radius: 50%;
+  height: .875rem;
+  top: calc(-.4375rem - 1px);
+  width: .875rem;
+
+  &::before {
+    bottom: 1rem;
+    content: 'You';
+    font-size: .875rem;
+    left: 50%;
+    line-height: 1;
+    position: absolute;
+    transform: translateX(-50%);
+  }
+}
+
+// Clocks side by side, sized so that the whole page fits in the window. The
+// clock faces shrink to fit whatever height is left by everything else.
+@media (min-width: 48rem) {
+  .page {
+    column-gap: 2rem;
+    display: grid;
+    grid-template:
+      "intro angle" auto
+      "left right" minmax(0, 1fr)
+      "matches matches" auto
+      / minmax(0, 1fr) minmax(0, 1fr);
     height: 100vh;
+    max-height: 62rem;
+    max-width: 104rem;
     // scroll rather than shrink the clocks until they can't be read
-    min-height: 56rem;
-    padding-bottom: 1.5rem;
-    padding-top: $heading-space;
+    min-height: 35rem;
+    padding: clamp(1.25rem, 4vh, 3rem) 2.5rem clamp(1rem, 3vh, 2rem);
+    row-gap: clamp(.75rem, 2.5vh, 2rem);
+  }
 
-    // clearfix that would otherwise become a flex item
-    &::before,
-    &::after {
-      content: none;
-    }
+  .intro {
+    grid-area: intro;
+  }
 
-    .jumbotron {
+  .left-clock {
+    grid-area: left;
+  }
+
+  .right-clock {
+    grid-area: right;
+  }
+
+  .angles {
+    align-self: center;
+    grid-area: angle;
+  }
+
+  .matches {
+    flex-direction: row;
+    gap: 1.5rem;
+    grid-area: matches;
+    justify-content: center;
+    // same height with or without the timeline
+    min-height: 3.5rem;
+  }
+
+  .clock {
+    justify-content: center;
+    min-height: 0;
+
+    h2 {
       flex: none;
-      margin-bottom: $heading-space;
-      padding: 0;
-
-      .title {
-        font-size: 3rem;
-        margin: 0 0 .5rem;
-      }
-
-      p {
-        font-size: 1.5rem;
-        margin: 0;
-      }
+      margin-top: .75rem;
     }
-  }
-
-  .clocks {
-    display: flex;
-    gap: 3rem;
-    min-height: 0;
-  }
-
-  .clock-column {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    min-height: 0;
-    min-width: 0;
-  }
-
-  .controls {
-    flex: none;
-  }
-
-  .time-form {
-    display: flex;
-    gap: 1rem;
-  }
-
-  .time-field {
-    flex: 1 1 0;
-    margin-bottom: 0;
-
-    .input-group-addon {
-      padding: .6rem;
-      width: 50%;
-    }
-
-    .form-control {
-      padding: .6rem;
-    }
-  }
-
-  .clock-panel {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 0;
-    min-height: 0;
-  }
-
-  .info {
-    flex: none;
   }
 
   .clock-face {
@@ -187,5 +396,30 @@
 
   .canvas {
     width: min(100cqw, 100cqh);
+  }
+
+  // the same for both, so the clocks line up
+  .time {
+    flex: none;
+    height: 4.5rem;
+  }
+
+  .track-hour:nth-child(even) {
+    display: block;
+  }
+}
+
+// Room for the angle between the clocks
+@media (min-width: 62rem) {
+  .page {
+    grid-template:
+      "left intro right" auto
+      "left angle right" minmax(0, 1fr)
+      "matches matches matches" auto
+      / minmax(0, 1fr) clamp(17rem, 25vw, 22rem) minmax(0, 1fr);
+  }
+
+  .intro {
+    text-align: center;
   }
 }
