@@ -1,4 +1,8 @@
 # Clock-Hand-Angles
+[![CI](https://github.com/watkinst/clock-hand-angles/actions/workflows/ci.yml/badge.svg)](https://github.com/watkinst/clock-hand-angles/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node.js 26+](https://img.shields.io/badge/node-%3E%3D26-brightgreen.svg)](.nvmrc)
+
 A visual guide to where every angle between the hour and minute hand occurs on an analog clock.
 
 Live link: [Clock Hand Angles][1]
@@ -21,7 +25,7 @@ Inspired by a recruiting question I saw on LinkedIn that asked what the angle be
 * `npm run build` type checks the code and creates a _**dist**_ folder containing the minified site
 * `npm run preview` serves the _**dist**_ folder locally
 
-Requires Node 20.19+ or 22.12+.
+Requires Node 26 or later.
 
 ### Publishing
 Pushing to `main` builds the site and publishes it to the live link above, using the GitHub Actions workflow in _**.github/workflows/publish.yml**_. To publish again without a new commit, use the **Run workflow** button in the repo's **Actions** tab.
