@@ -1,7 +1,7 @@
 {
   "name": "clock-hand-angles",
   "version": "2.1.0",
-  "description": "A visual guide to where every angle between the hour and minute hand occurs on an analog clock.",
+  "description": "Pick a time on an analog clock and see every other time when the hour and minute hands make the same angle, including the times that fall between whole seconds.",
   "main": "index.html",
   "type": "module",
   "scripts": {

@@ -21,7 +21,7 @@ For times in whole seconds, each angle occurs exactly twice every 12 hours, and 
     * `git clone https://github.com/watkinst/clock-hand-angles.git`
 2. Install dependencies
     * cd into the project folder and run `npm install`
-3. Run `npm run dev` and visit the URL it prints ( the page updates as you edit the files in the _**src**_ folder )
+3. Run `npm run dev` and visit the URL it prints (the page updates as you edit the files in the _**src**_ folder)
 
 ### Production build
 * `npm run build` type checks the code and creates a _**dist**_ folder containing the minified site
