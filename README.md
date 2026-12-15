@@ -1,9 +1,9 @@
-# Clock-Hand-Angles
+# Clock Hand Angles
 [![CI](https://github.com/watkinst/clock-hand-angles/actions/workflows/ci.yml/badge.svg)](https://github.com/watkinst/clock-hand-angles/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 26+](https://img.shields.io/badge/node-%3E%3D26-brightgreen.svg)](.nvmrc)
 
-A visual guide to where every angle between the hour and minute hand occurs on an analog clock.
+Pick a time on an analog clock and see every other time when the hour and minute hands make the same angle, including the times that fall between whole seconds.
 
 Live link: [Clock Hand Angles][1]
 
