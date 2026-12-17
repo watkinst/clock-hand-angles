@@ -7,7 +7,7 @@ Pick a time on an analog clock and see every other time when the hour and minute
 
 [![Clock Hand Angles showing 3:15:00 on the first clock and 8:45:00 on the second, with the same 7.5° angle between the hour and minute hands](docs/screenshot.png)][1]
 
-Live link: [Clock Hand Angles][1]
+Try it live: [Clock Hand Angles][1]
 
 ---
 
